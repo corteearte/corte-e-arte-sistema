@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="pt-BR">
 <head>
-<meta name="app-version" content="corte-e-arte-pwa-v3-visual-mobile">
+<meta name="app-version" content="corte-e-arte-pwa-v4-layout-mobile">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#250024">
@@ -78,7 +78,27 @@ button,input,select,textarea{font:inherit} button{cursor:pointer}
  .mobileNav{background:#250024}
 }
 .money-toggle{margin-left:8px;padding:5px 9px;border:1px solid var(--line);border-radius:8px;background:#fff;color:#5b21b6;font-weight:700}
-.money-hidden .card .value,.money-hidden #monthSummary,.money-hidden #upcoming,.money-hidden #personalExpensesTable td:nth-child(3),.money-hidden #personalBillsTable td:nth-child(3){filter:blur(7px);user-select:none;pointer-events:none}
+.money-hidden .card .value,.money-hidden #monthSummary,.money-hidden #upcoming,.money-hidden #personalExpensesTable td:nth-child(3),.money-hidden #personalBillsTable td:nth-child(3),.money-hidden #personalCards .value{filter:blur(7px);user-select:none;pointer-events:none}
+
+
+/* Tabelas compactas no computador; no celular cada registro vira um cartão vertical */
+@media(min-width:721px){
+ #chargesTable td{padding-top:7px;padding-bottom:7px}
+ #chargesTable .actions{display:flex;flex-wrap:nowrap;gap:3px;align-items:center}
+ #chargesTable .iconbtn{padding:5px 6px;min-width:29px;min-height:29px;font-size:13px}
+ #chargesTable tr{height:auto}
+ #clientsTable td,#personalExpensesTable td,#personalBillsTable td{padding-top:8px;padding-bottom:8px}
+}
+@media(max-width:720px){
+ #chargesTable tr{padding:6px 8px;margin:6px 0}
+ #chargesTable tr td{padding:4px 1px;line-height:1.25}
+ #chargesTable tr td:last-child .actions{display:flex;flex-wrap:wrap;gap:5px}
+ #chargesTable tr td:last-child .iconbtn{flex:0 0 36px;min-width:36px;min-height:34px;padding:5px}
+ #clientsTable tr td,#personalExpensesTable tr td,#personalBillsTable tr td{padding:5px 1px}
+ #clientsTable tr td:last-child{justify-content:flex-end}
+ #clientsTable tr td:last-child .btn{white-space:normal;max-width:62%}
+ .toolbar #clientSort{flex:1 1 145px;min-width:145px}
+}
 
 </style>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
@@ -125,7 +145,7 @@ button,input,select,textarea{font:inherit} button{cursor:pointer}
 
   <section id="clients" class="section">
     <div class="top"><div class="title"><h1>Clientes</h1><p>Cadastro e histórico por cliente.</p></div><button class="btn primary" onclick="openClientForm()">＋ Novo cliente</button></div>
-    <div class="panel"><div class="toolbar"><input id="clientSearch" placeholder="🔎 Buscar cliente..." oninput="renderClients()"></div><div class="tablewrap"><table class="table"><thead><tr><th>Cliente</th><th>WhatsApp</th><th>Cobranças</th><th>Total</th><th>Em aberto</th><th>Ação</th></tr></thead><tbody id="clientsTable"></tbody></table></div></div>
+    <div class="panel"><div class="toolbar"><input id="clientSearch" placeholder="🔎 Buscar cliente..." oninput="renderClients()"><select id="clientSort" onchange="renderClients()" aria-label="Ordenar clientes"><option value="alpha">Ordem alfabética</option><option value="recent">Último cadastrado</option></select></div><div class="tablewrap"><table class="table"><thead><tr><th>Cliente</th><th>WhatsApp</th><th>Cobranças</th><th>Total</th><th>Em aberto</th><th>Ação</th></tr></thead><tbody id="clientsTable"></tbody></table></div></div>
   </section>
 
 
@@ -698,7 +718,7 @@ function renderUpcoming(){
 }
 function renderCharges(){
  const q=(document.getElementById('search').value||'').toLowerCase(), sf=document.getElementById('serviceFilter').value, st=document.getElementById('statusFilter').value;
- const arr=data.charges.filter(c=>(!q||c.client.toLowerCase().includes(q))&&(!sf||c.service===sf)&&(!st||statusOf(c)===st)).reverse();
+ const arr=data.charges.map((c,i)=>({...c,__orderDate:c.createdAt||c.created_at||'',__orderIndex:i})).filter(c=>(!q||(c.client||'').toLowerCase().includes(q))&&(!sf||c.service===sf)&&(!st||statusOf(c)===st)).sort((a,b)=>{if(a.__orderDate&&b.__orderDate)return b.__orderDate.localeCompare(a.__orderDate);if(a.__orderDate)return -1;if(b.__orderDate)return 1;return b.__orderIndex-a.__orderIndex;});
  document.getElementById('chargesTable').innerHTML=arr.length?arr.map(c=>{
   const s=statusOf(c), saldo=Math.max(0,c.total-(c.received||0));
   return `<tr><td><input type="checkbox" class="charge-select" value="${c.id}" onchange="updateSelectAll()"></td><td><b>${esc(c.client)}</b><div class="mini">${esc(c.description||'')}</div></td><td>${esc(c.service)}</td><td>${money(c.total)}</td><td>${money(c.received||0)}</td><td><b>${money(saldo)}</b></td><td>${fmtDate(c.due)}</td><td><span class="badge ${statusClass(s)}">${statusLabel(s)}</span></td><td><div class="actions"><button class="iconbtn" title="Receber" onclick="openReceive('${c.id}')">💵</button><button class="iconbtn" title="Editar" onclick="editCharge('${c.id}')">✏️</button><button class="iconbtn" title="WhatsApp" onclick="whatsapp('${c.id}')">💬</button><button class="iconbtn" title="Documento/PDF" onclick="printCharge('${c.id}')">📄</button><button class="iconbtn" title="Excluir cobrança" onclick="deleteCharge('${c.id}')">🗑️</button></div></td></tr>`
@@ -706,10 +726,12 @@ function renderCharges(){
 }
 function renderClients(){
  const q=(document.getElementById('clientSearch').value||'').toLowerCase();
+ const sort=document.getElementById('clientSort')?.value||'alpha';
  const map={}; const directory=JSON.parse(localStorage.getItem('corteArteClientDirectory')||'[]');
- directory.forEach(x=>{map[x.name]={name:x.name,wa:x.phone||'',address:x.address||'',cnpj:x.cnpj||'',count:0,total:0,balance:0}});
- data.charges.forEach(c=>{const k=(c.client||'').trim();if(!map[k])map[k]={name:k,wa:c.whatsapp||'',count:0,total:0,balance:0};map[k].count++;map[k].total+=c.total;map[k].balance+=Math.max(0,c.total-(c.received||0));if(!map[k].wa)map[k].wa=c.whatsapp||'';});
- const arr=Object.values(map).filter(x=>x.name.toLowerCase().includes(q)).sort((a,b)=>a.name.localeCompare(b.name,'pt-BR'));
+ directory.forEach(x=>{map[x.name]={name:x.name,wa:x.phone||'',address:x.address||'',cnpj:x.cnpj||'',count:0,total:0,balance:0,createdAt:x.createdAt||''}});
+ data.charges.forEach((c,i)=>{const k=(c.client||'').trim();if(!k)return;if(!map[k])map[k]={name:k,wa:c.whatsapp||'',address:'',cnpj:'',count:0,total:0,balance:0,createdAt:c.createdAt||c.created_at||''};map[k].count++;map[k].total+=Number(c.total)||0;map[k].balance+=Math.max(0,(Number(c.total)||0)-(Number(c.received)||0));if(!map[k].wa)map[k].wa=c.whatsapp||'';const stamp=c.createdAt||c.created_at||'';if(stamp&&(!map[k].createdAt||stamp>map[k].createdAt))map[k].createdAt=stamp;});
+ const arr=Object.values(map).filter(x=>x.name.toLowerCase().includes(q));
+ arr.sort(sort==='recent'?(a,b)=>(b.createdAt||'').localeCompare(a.createdAt||'')||a.name.localeCompare(b.name,'pt-BR'):(a,b)=>a.name.localeCompare(b.name,'pt-BR'));
  document.getElementById('clientsTable').innerHTML=arr.length?arr.map(x=>`<tr><td><b>${esc(x.name)}</b>${x.cnpj?`<div class="mini">CNPJ: ${esc(x.cnpj)}</div>`:''}${x.address?`<div class="mini">${esc(x.address)}</div>`:''}</td><td>${esc(x.wa||'-')}</td><td>${x.count}</td><td>${money(x.total)}</td><td>${money(x.balance)}</td><td><button class="btn secondary" onclick="filterClient('${encodeURIComponent(x.name)}')">Ver cobranças</button></td></tr>`).join(''):'<tr><td colspan="6" class="empty">Nenhum cliente encontrado.</td></tr>';
 }
 function openClientForm(){document.getElementById('clientForm').reset();document.getElementById('clientModal').classList.add('show')}
@@ -959,7 +981,7 @@ document.getElementById('chargeForm').addEventListener('submit',e=>{
  if(id){const c=data.charges.find(x=>x.id===id);Object.assign(c,{client:document.getElementById('client').value.trim(),whatsapp:document.getElementById('whatsapp').value.trim(),total,due:document.getElementById('due').value,service:document.getElementById('service').value,description:document.getElementById('description').value.trim(),notes:document.getElementById('notes').value.trim(),installments:n});toast('Cobrança atualizada.')}
  else{
    const base=total/n, charges=[];
-   for(let i=0;i<n;i++){const amt=i===n-1?+(total-base*(n-1)).toFixed(2):+base.toFixed(2);charges.push({id:makeId(),client:document.getElementById('client').value.trim(),whatsapp:document.getElementById('whatsapp').value.trim(),total:amt,due:addMonths(document.getElementById('due').value,i),service:document.getElementById('service').value,description:document.getElementById('description').value.trim(),notes:document.getElementById('notes').value.trim(),installments:n,installmentNumber:i+1,received:0,payments:[]})}
+   for(let i=0;i<n;i++){const amt=i===n-1?+(total-base*(n-1)).toFixed(2):+base.toFixed(2);charges.push({id:makeId(),createdAt:new Date().toISOString(),client:document.getElementById('client').value.trim(),whatsapp:document.getElementById('whatsapp').value.trim(),total:amt,due:addMonths(document.getElementById('due').value,i),service:document.getElementById('service').value,description:document.getElementById('description').value.trim(),notes:document.getElementById('notes').value.trim(),installments:n,installmentNumber:i+1,received:0,payments:[]})}
    data.charges.push(...charges);toast(n>1?`${n} parcelas criadas.`:'Cobrança criada.');
  }
  closeModal();save();
