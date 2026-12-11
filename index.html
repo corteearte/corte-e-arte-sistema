@@ -33,6 +33,7 @@ button,input,select,textarea{font:inherit} button{cursor:pointer}
     <button data-nav="charges">💰 Cobranças</button>
     <button data-nav="clients">👥 Clientes</button>
     <button data-nav="products">📦 Produtos</button>
+    <button data-nav="production">🏭 Produção</button>
     <button data-nav="finance">💳 Financeiro</button>
     <button data-nav="personal">👤 Pessoal</button>
     <button data-nav="reports">📊 Relatórios</button>
@@ -115,6 +116,35 @@ button,input,select,textarea{font:inherit} button{cursor:pointer}
         </table>
       </div>
     </div>
+  </section>
+
+  <section id="production" class="section">
+    <div class="top"><div class="title"><h1>🏭 Produção</h1><p>Registre rodadas, tempo e produção real por máquina.</p></div></div>
+    <div class="cards" id="productionCards"></div>
+    <div class="panel">
+      <h2>Novo lançamento de produção</h2>
+      <form id="productionForm" class="form">
+        <div class="formgrid">
+          <div class="field"><label>Data *</label><input id="prodDate" type="date" required></div>
+          <div class="field"><label>Máquina *</label><select id="prodMachine" required onchange="toggleProductionFields()"><option value="Bordadeira 4 cabeças">Bordadeira 4 cabeças</option><option value="Bordadeira 2 cabeças">Bordadeira 2 cabeças</option><option value="Laser">Laser</option></select></div>
+          <div class="field"><label>Pedido (opcional)</label><input id="prodOrder" placeholder="Número do pedido"></div>
+          <div class="field"><label>Cliente (opcional)</label><input id="prodClient" placeholder="Nome do cliente"></div>
+          <div class="field"><label>Referência / modelo *</label><input id="prodReference" required placeholder="Ex.: JLE011"></div>
+          <div class="field" id="prodHeadsField"><label>Cabeças utilizadas</label><select id="prodHeads"><option value="4">4 cabeças</option><option value="3">3 cabeças</option><option value="2">2 cabeças</option><option value="1">1 cabeça</option></select></div>
+          <div class="field" id="prodModeField"><label>Forma de cálculo *</label><select id="prodMode" onchange="toggleProductionFields()"><option value="per_round">Informar pares por rodada</option><option value="per_head">Calcular pelas cabeças</option></select></div>
+          <div class="field" id="prodRoundsField"><label>Quantidade de rodadas *</label><input id="prodRounds" type="number" min="1" step="1" placeholder="Ex.: 50"></div>
+          <div class="field" id="prodPerRoundField"><label>Pares por rodada *</label><input id="prodPerRound" type="number" min="0" step="0.01" placeholder="Ex.: 4"></div>
+          <div class="field hidden" id="prodUnitsHeadField"><label>Pares por cabeça / rodada *</label><input id="prodUnitsHead" type="number" min="0" step="0.01" placeholder="Ex.: 1"></div>
+          <div class="field" id="prodMinutesField"><label>Tempo total (minutos) *</label><input id="prodMinutes" type="number" min="0.01" step="0.01" placeholder="Ex.: 160"></div>
+          <div class="field hidden" id="prodLaserSecondsField"><label>Tempo total do laser (segundos) *</label><input id="prodLaserSeconds" type="number" min="1" step="1" placeholder="Ex.: 250"></div>
+          <div class="field hidden" id="prodLaserPiecesField"><label>Peças produzidas *</label><input id="prodLaserPieces" type="number" min="1" step="1" placeholder="Ex.: 30"></div>
+          <div class="field" id="prodActualField"><label>Produção real (pares) — pode corrigir</label><input id="prodActual" type="number" min="0" step="0.01" placeholder="Automático se deixar vazio"></div>
+        </div>
+        <div class="mini" id="prodCalcPreview">Preencha os dados para calcular a produção prevista.</div>
+        <div class="modalfoot"><button class="btn primary">＋ Salvar produção</button></div>
+      </form>
+    </div>
+    <div class="panel" style="margin-top:18px"><div class="toolbar"><input id="productionSearch" placeholder="🔎 Buscar máquina, modelo, cliente ou pedido..." oninput="renderProduction()"><input id="productionMonth" type="month" onchange="renderProduction()"><button class="btn ghost" onclick="clearProductionFilters()">Limpar</button><button class="btn secondary" onclick="exportProductionCSV()">📊 Exportar</button></div><h2>Histórico de produção</h2><div class="tablewrap"><table class="table"><thead><tr><th>Data</th><th>Máquina</th><th>Pedido / Cliente</th><th>Modelo</th><th>Rodadas</th><th>Tempo</th><th>Previsto</th><th>Real</th><th>Ações</th></tr></thead><tbody id="productionTable"></tbody></table></div></div>
   </section>
 
   <section id="finance" class="section">
@@ -203,6 +233,7 @@ button,input,select,textarea{font:inherit} button{cursor:pointer}
   <button data-nav="charges">💰<br>Cobranças</button>
   <button data-nav="clients">👥<br>Clientes</button>
   <button data-nav="products">📦<br>Produtos</button>
+  <button data-nav="production">🏭<br>Produção</button>
   <button data-nav="finance">💳<br>Financeiro</button>
   <button data-nav="personal">👤<br>Pessoal</button>
   <button data-nav="reports">📊<br>Relatórios</button>
@@ -421,18 +452,19 @@ const KEY='controle_cobrancas_v3';
 const SUPABASE_URL='https://bilsrdbccyejysibgmzh.supabase.co';
 const SUPABASE_PUBLISHABLE_KEY='sb_publishable_b4xTp6dB7xipSl1oefDtjg_8g7ADVuD';
 const supabaseClient=window.supabase.createClient(SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY);
-let data={charges:[],products:[],finance:[],personalExpenses:[],personalBills:[]};
+let data={charges:[],products:[],finance:[],personalExpenses:[],personalBills:[],productionRuns:[]};
 let receiveId=null;
 let currentUser=null;
 let cloudReady=false;
 
-function emptyData(){return {charges:[],products:[],finance:[],personalExpenses:[],personalBills:[]}}
-function localData(){try{const raw=localStorage.getItem(KEY)||localStorage.getItem('controle_cobrancas_v2');if(!raw)return emptyData();const parsed=JSON.parse(raw);if(!parsed||!Array.isArray(parsed.charges))return emptyData();if(!Array.isArray(parsed.products))parsed.products=[];if(!Array.isArray(parsed.finance))parsed.finance=[];if(!Array.isArray(parsed.personalExpenses))parsed.personalExpenses=[];if(!Array.isArray(parsed.personalBills))parsed.personalBills=[];return parsed}catch(e){return emptyData()}}
+function emptyData(){return {charges:[],products:[],finance:[],personalExpenses:[],personalBills:[],productionRuns:[]}}
+function localData(){try{const raw=localStorage.getItem(KEY)||localStorage.getItem('controle_cobrancas_v2');if(!raw)return emptyData();const parsed=JSON.parse(raw);if(!parsed||!Array.isArray(parsed.charges))return emptyData();if(!Array.isArray(parsed.products))parsed.products=[];if(!Array.isArray(parsed.finance))parsed.finance=[];if(!Array.isArray(parsed.personalExpenses))parsed.personalExpenses=[];if(!Array.isArray(parsed.personalBills))parsed.personalBills=[];if(!Array.isArray(parsed.productionRuns))parsed.productionRuns=[];return parsed}catch(e){return emptyData()}}
 function normalizeIds(){
   const uuid=()=>crypto.randomUUID();
   data.charges.forEach(c=>{if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(String(c.id||'')))c.id=uuid();(c.payments||[]).forEach(p=>{if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(String(p.id||'')))p.id=uuid()})});
   data.products.forEach(x=>{if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(String(x.id||'')))x.id=uuid()});
   data.personalExpenses.forEach(x=>{if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(String(x.id||'')))x.id=uuid()});
+  data.productionRuns=(data.productionRuns||[]);data.productionRuns.forEach(x=>{if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(String(x.id||'')))x.id=uuid()});
   data.personalBills.forEach(x=>{if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(String(x.id||'')))x.id=uuid()});
   data.finance.forEach(x=>{if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(String(x.id||'')))x.id=uuid()});
 }
@@ -442,17 +474,18 @@ function setCloudStatus(text){const a=document.getElementById('authStatus');if(a
 async function loadCloud(){
   if(!currentUser)return;
   setCloudStatus('Carregando seus dados...');
-  const [cr,pr,fr,pa,pe,pb]=await Promise.all([
+  const [cr,pr,fr,pa,pe,pb,pu]=await Promise.all([
     supabaseClient.from('charges').select('*').order('due',{ascending:true}),
     supabaseClient.from('products').select('*').order('created_at',{ascending:true}),
     supabaseClient.from('transactions').select('*').order('transaction_date',{ascending:false}),
     supabaseClient.from('payments').select('*').order('payment_date',{ascending:true}),
     supabaseClient.from('personal_expenses').select('*').order('expense_date',{ascending:false}),
-    supabaseClient.from('personal_bills').select('*').order('due_date',{ascending:true})
+    supabaseClient.from('personal_bills').select('*').order('due_date',{ascending:true}),
+    supabaseClient.from('production_runs').select('*').order('production_date',{ascending:false})
   ]);
-  const err=cr.error||pr.error||fr.error||pa.error||pe.error||pb.error;if(err)throw err;
+  const err=cr.error||pr.error||fr.error||pa.error||pe.error||pb.error||pu.error;if(err)throw err;
   const charges=(cr.data||[]).map(c=>{const pays=(pa.data||[]).filter(p=>p.charge_id===c.id).map(p=>({id:p.id,amount:Number(p.amount),date:p.payment_date,payment_method:p.payment_method||'',notes:p.notes||''}));return {...c,id:c.id,client:c.client_name,received:pays.reduce((s,p)=>s+Number(p.amount||0),0),payments:pays,installments:c.installments||1,installmentNumber:c.installment_number||1}});
-  data={charges,products:(pr.data||[]).map(p=>({id:p.id,type:p.type,client:p.client_name||'',reference:p.reference,points:p.points||'',pointsRate:Number(p.points_rate||0),pointsCost:Number(p.points_cost||0),value:Number(p.value||0),unit:p.unit||'',laserTime:p.laser_time||'',laserSeconds:Number(p.laser_seconds||0),laserRate:Number(p.laser_rate||0),laserCost:Number(p.laser_cost||0),notes:p.notes||''})),finance:(fr.data||[]).map(x=>({id:x.id,type:x.type,amount:Number(x.amount||0),date:x.transaction_date,category:x.category_name||'',description:x.description||'',account:x.account||'',person:x.person||'',notes:x.notes||''})),personalExpenses:(pe.data||[]).map(x=>({id:x.id,description:x.description||'',amount:Number(x.amount||0),date:x.expense_date})),personalBills:(pb.data||[]).map(x=>({id:x.id,description:x.description||'',amount:Number(x.amount||0),due:x.due_date,paid:!!x.paid,paidDate:x.paid_date||''}))};
+  data={charges,products:(pr.data||[]).map(p=>({id:p.id,type:p.type,client:p.client_name||'',reference:p.reference,points:p.points||'',pointsRate:Number(p.points_rate||0),pointsCost:Number(p.points_cost||0),value:Number(p.value||0),unit:p.unit||'',laserTime:p.laser_time||'',laserSeconds:Number(p.laser_seconds||0),laserRate:Number(p.laser_rate||0),laserCost:Number(p.laser_cost||0),notes:p.notes||''})),finance:(fr.data||[]).map(x=>({id:x.id,type:x.type,amount:Number(x.amount||0),date:x.transaction_date,category:x.category_name||'',description:x.description||'',account:x.account||'',person:x.person||'',notes:x.notes||''})),personalExpenses:(pe.data||[]).map(x=>({id:x.id,description:x.description||'',amount:Number(x.amount||0),date:x.expense_date})),personalBills:(pb.data||[]).map(x=>({id:x.id,description:x.description||'',amount:Number(x.amount||0),due:x.due_date,paid:!!x.paid,paidDate:x.paid_date||''})),productionRuns:(pu.data||[]).map(x=>({id:x.id,date:x.production_date,machine:x.machine,order:x.order_number||'',client:x.client_name||'',reference:x.reference,heads:Number(x.heads||0),mode:x.calculation_mode||'per_round',rounds:Number(x.rounds||0),perRound:Number(x.pairs_per_round||0),unitsPerHead:Number(x.pairs_per_head||0),minutes:Number(x.total_minutes||0),laserSeconds:Number(x.laser_seconds||0),laserPieces:Number(x.laser_pieces||0),calculated:Number(x.calculated_quantity||0),actual:Number(x.actual_quantity||0)}))};
   localStorage.setItem(KEY,JSON.stringify(data));
   normalizeIds();
   renderAll();
@@ -466,10 +499,11 @@ async function syncAll(){
   const products=data.products.map(p=>({id:p.id,user_id:uid,type:p.type||'Outros',client_name:p.client||'',reference:p.reference||'',points:p.points?Number(p.points):null,points_rate:Number(p.pointsRate||0),points_cost:Number(p.pointsCost||0),value:Number(p.value||0),unit:p.unit||'',laser_time:p.laserTime||'',laser_seconds:Number(p.laserSeconds||0),laser_rate:Number(p.laserRate||0),laser_cost:Number(p.laserCost||0),notes:p.notes||''}));
   const personalExpenses=data.personalExpenses.map(x=>({id:x.id,user_id:uid,description:x.description||'',amount:Number(x.amount||0),expense_date:x.date}));
   const personalBills=data.personalBills.map(x=>({id:x.id,user_id:uid,description:x.description||'',amount:Number(x.amount||0),due_date:x.due,paid:!!x.paid,paid_date:x.paidDate||null}));
+  const productionRuns=(data.productionRuns||[]).map(x=>({id:x.id,user_id:uid,production_date:x.date,machine:x.machine,order_number:x.order||null,client_name:x.client||'',reference:x.reference,heads:Number(x.heads||0),calculation_mode:x.mode||'per_round',rounds:Number(x.rounds||0),pairs_per_round:Number(x.perRound||0),pairs_per_head:Number(x.unitsPerHead||0),total_minutes:Number(x.minutes||0),laser_seconds:Number(x.laserSeconds||0),laser_pieces:Number(x.laserPieces||0),calculated_quantity:Number(x.calculated||0),actual_quantity:Number(x.actual||0)}));
   const transactions=data.finance.map(x=>({id:x.id,user_id:uid,type:x.type,amount:Number(x.amount||0),transaction_date:x.date,category_name:x.category||'',description:x.description||'',person:x.person||'',account:x.account||'',notes:x.notes||''}));
   const payments=[];data.charges.forEach(c=>(c.payments||[]).forEach(p=>payments.push({id:p.id||crypto.randomUUID(),user_id:uid,charge_id:c.id,amount:Number(p.amount||0),payment_date:p.date,payment_method:p.payment_method||null,notes:p.notes||null})));
   const ops=[
-    ['charges',charges],['products',products],['transactions',transactions],['payments',payments],['personal_expenses',personalExpenses],['personal_bills',personalBills]
+    ['charges',charges],['products',products],['transactions',transactions],['payments',payments],['personal_expenses',personalExpenses],['personal_bills',personalBills],['production_runs',productionRuns]
   ];
   for(const [table,rows] of ops){
     const existing=await supabaseClient.from(table).select('id').eq('user_id',uid);if(existing.error)throw existing.error;
@@ -484,7 +518,7 @@ async function save(){
   try{localStorage.setItem(KEY,JSON.stringify(data));renderAll();if(cloudReady){await syncAll()}return true}catch(err){console.error(err);toast('Não foi possível sincronizar com a nuvem: '+(err.message||err));return false}
 }
 async function importLocalIfNeeded(){
-  const local=localData();const hasLocal=local.charges.length||local.products.length||local.finance.length||local.personalExpenses.length||local.personalBills.length;if(!hasLocal)return;
+  const local=localData();const hasLocal=local.charges.length||local.products.length||local.finance.length||local.personalExpenses.length||local.personalBills.length||local.productionRuns.length;if(!hasLocal)return;
   const [c,p,f]=await Promise.all([supabaseClient.from('charges').select('id').limit(1),supabaseClient.from('products').select('id').limit(1),supabaseClient.from('transactions').select('id').limit(1)]);
   if((c.data||[]).length===0&&(p.data||[]).length===0&&(f.data||[]).length===0){data=local;normalizeIds();await syncAll();toast('Seus dados antigos deste computador foram enviados para a nuvem.')}
 }
@@ -975,8 +1009,8 @@ function printPdf(){
 
 function exportCSV(){const rows=[['Cliente','WhatsApp','Serviço','Descrição','Valor','Recebido','Saldo','Vencimento','Status','Observação']];data.charges.forEach(c=>rows.push([c.client,c.whatsapp||'',c.service,c.description||'',c.total,c.received||0,Math.max(0,c.total-(c.received||0)),c.due,statusLabel(statusOf(c)),c.notes||'']));const csv='\ufeff'+rows.map(r=>r.map(x=>`"${String(x).replace(/"/g,'""')}"`).join(';')).join('\n');const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));a.download='lembrete-pagamento.csv';a.click();URL.revokeObjectURL(a.href)}
 function backup(){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));a.download='backup-lembrete-pagamento.json';a.click();URL.revokeObjectURL(a.href)}
-function restoreBackup(e){const f=e.target.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{try{const d=JSON.parse(r.result);if(!Array.isArray(d.charges))throw 0;if(!Array.isArray(d.products))d.products=[];if(!Array.isArray(d.finance))d.finance=[];if(!Array.isArray(d.personalExpenses))d.personalExpenses=[];if(!Array.isArray(d.personalBills))d.personalBills=[];data=d;save();toast('Backup restaurado.')}catch{toast('Arquivo de backup inválido.')}};r.readAsText(f)}
-function resetData(){if(confirm('Apagar todas as cobranças, recebimentos, produtos, financeiro e dados pessoais?')){data=emptyData();save();toast('Dados apagados.')}}
+function restoreBackup(e){const f=e.target.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{try{const d=JSON.parse(r.result);if(!Array.isArray(d.charges))throw 0;if(!Array.isArray(d.products))d.products=[];if(!Array.isArray(d.finance))d.finance=[];if(!Array.isArray(d.personalExpenses))d.personalExpenses=[];if(!Array.isArray(d.personalBills))d.personalBills=[];if(!Array.isArray(d.productionRuns))d.productionRuns=[];data=d;save();toast('Backup restaurado.')}catch{toast('Arquivo de backup inválido.')}};r.readAsText(f)}
+function resetData(){if(confirm('Apagar todas as cobranças, recebimentos, produtos, produção, financeiro e dados pessoais?')){data=emptyData();save();toast('Dados apagados.')}}
 function deleteCharge(id){
  const c=data.charges.find(x=>x.id===id);
  if(!c)return;
@@ -1001,16 +1035,37 @@ function deleteSelectedCharges(){
 }
 function clearFilters(){document.getElementById('search').value='';document.getElementById('serviceFilter').value='';document.getElementById('statusFilter').value='';renderCharges()}
 function filterClient(name){showSection('charges');document.getElementById('search').value=decodeURIComponent(name);renderCharges()}
-function showSection(id){document.querySelectorAll('.section').forEach(x=>x.classList.toggle('active',x.id===id));document.querySelectorAll('[data-nav]').forEach(x=>x.classList.toggle('active',x.dataset.nav===id));if(id==='dashboard')renderDashboard();if(id==='charges')renderCharges();if(id==='clients')renderClients();if(id==='products')renderProducts();if(id==='finance')renderFinance();if(id==='personal')renderPersonal();if(id==='reports')renderReports()}
+function showSection(id){document.querySelectorAll('.section').forEach(x=>x.classList.toggle('active',x.id===id));document.querySelectorAll('[data-nav]').forEach(x=>x.classList.toggle('active',x.dataset.nav===id));if(id==='dashboard')renderDashboard();if(id==='charges')renderCharges();if(id==='clients')renderClients();if(id==='products')renderProducts();if(id==='production')renderProduction();if(id==='finance')renderFinance();if(id==='personal')renderPersonal();if(id==='reports')renderReports()}
 document.querySelectorAll('[data-nav]').forEach(b=>b.addEventListener('click',()=>showSection(b.dataset.nav)));
 function renderDashboard(){renderCards();renderUpcoming()}
-function renderAll(){renderDashboard();renderCharges();renderClients();renderProducts();renderFinance();renderPersonal();renderReports()}
+function toggleProductionFields(){
+ const machine=document.getElementById('prodMachine').value;
+ const laser=machine==='Laser';
+ const headsEl=document.getElementById('prodHeads');
+ const previousHeads=Number(headsEl.value||0);
+ const allowedHeads=machine==='Bordadeira 2 cabeças'?[2,1]:[4,3,2,1];
+ headsEl.innerHTML=allowedHeads.map(n=>`<option value="${n}">${n} ${n===1?'cabeça':'cabeças'}</option>`).join('');
+ headsEl.value=String(allowedHeads.includes(previousHeads)?previousHeads:allowedHeads[0]);
+ ['prodHeadsField','prodModeField','prodRoundsField','prodMinutesField','prodActualField'].forEach(id=>document.getElementById(id).classList.toggle('hidden',laser));
+ ['prodPerRoundField','prodUnitsHeadField'].forEach(id=>document.getElementById(id).classList.toggle('hidden',laser||((document.getElementById('prodMode').value==='per_round')!==(id==='prodPerRoundField'))));
+ document.getElementById('prodLaserSecondsField').classList.toggle('hidden',!laser);document.getElementById('prodLaserPiecesField').classList.toggle('hidden',!laser);
+ updateProductionPreview();
+}
+function productionCalculated(){const machine=document.getElementById('prodMachine').value;if(machine==='Laser')return Number(document.getElementById('prodLaserPieces').value||0);const rounds=Number(document.getElementById('prodRounds').value||0);return document.getElementById('prodMode').value==='per_head'?rounds*Number(document.getElementById('prodHeads').value||0)*Number(document.getElementById('prodUnitsHead').value||0):rounds*Number(document.getElementById('prodPerRound').value||0)}
+function updateProductionPreview(){const machine=document.getElementById('prodMachine')?.value;if(!machine)return;const n=productionCalculated();const el=document.getElementById('prodCalcPreview');if(el)el.textContent=machine==='Laser'?`Produção informada: ${n.toLocaleString('pt-BR')} peças · ${Number(document.getElementById('prodLaserSeconds').value||0)} segundos.`:`Produção prevista: ${n.toLocaleString('pt-BR')} pares. A quantidade real pode ser corrigida no lançamento.`}
+['prodMachine','prodMode','prodHeads','prodRounds','prodPerRound','prodUnitsHead','prodLaserSeconds','prodLaserPieces'].forEach(id=>{const el=document.getElementById(id);if(el)el.addEventListener('input',updateProductionPreview)});
+document.getElementById('productionForm').addEventListener('submit',async e=>{e.preventDefault();const machine=document.getElementById('prodMachine').value;const laser=machine==='Laser';const calculated=productionCalculated();const actual=laser?Number(document.getElementById('prodLaserPieces').value||0):(document.getElementById('prodActual').value.trim()===''?calculated:Number(document.getElementById('prodActual').value));if(!document.getElementById('prodDate').value||!document.getElementById('prodReference').value.trim()||calculated<=0||actual<0||(laser?Number(document.getElementById('prodLaserSeconds').value||0)<=0:Number(document.getElementById('prodMinutes').value||0)<=0)){toast('Confira a data, referência, quantidade e tempo.');return}const x={id:crypto.randomUUID(),date:document.getElementById('prodDate').value,machine,order:document.getElementById('prodOrder').value.trim(),client:document.getElementById('prodClient').value.trim(),reference:document.getElementById('prodReference').value.trim(),heads:laser?0:Number(document.getElementById('prodHeads').value||0),mode:document.getElementById('prodMode').value,rounds:laser?0:Number(document.getElementById('prodRounds').value||0),perRound:Number(document.getElementById('prodPerRound').value||0),unitsPerHead:Number(document.getElementById('prodUnitsHead').value||0),minutes:laser?0:Number(document.getElementById('prodMinutes').value||0),laserSeconds:laser?Number(document.getElementById('prodLaserSeconds').value||0):0,laserPieces:laser?actual:0,calculated,actual};data.productionRuns.push(x);const ok=await save();if(ok){e.target.reset();document.getElementById('prodDate').value=isoToday();document.getElementById('prodMachine').value='Bordadeira 4 cabeças';toggleProductionFields();toast('Produção registrada.')}});
+function renderProduction(){if(!document.getElementById('productionTable'))return;const month=document.getElementById('productionMonth').value;const q=document.getElementById('productionSearch').value.toLowerCase().trim();const all=data.productionRuns||[];const arr=all.filter(x=>(!month||x.date.slice(0,7)===month)&&(!q||[x.machine,x.reference,x.client,x.order].join(' ').toLowerCase().includes(q))).sort((a,b)=>b.date.localeCompare(a.date));const sums=['Bordadeira 4 cabeças','Bordadeira 2 cabeças','Laser'].map(m=>{const xs=arr.filter(x=>x.machine===m);return {m,n:xs.reduce((a,x)=>a+(m==='Laser'?x.laserPieces:x.actual),0),count:xs.length}});document.getElementById('productionCards').innerHTML=sums.map(x=>`<div class="card"><div class="label">${esc(x.m)}</div><div class="value">${x.n.toLocaleString('pt-BR')} ${x.m==='Laser'?'peças':'pares'}</div><div class="sub">${x.count} lançamentos no período</div></div>`).join('');document.getElementById('productionTable').innerHTML=arr.length?arr.map(x=>`<tr><td>${fmtDate(x.date)}</td><td>${esc(x.machine)}</td><td>${esc(x.order||'-')}<div class="mini">${esc(x.client||'')}</div></td><td>${esc(x.reference)}</td><td>${x.rounds||'-'}</td><td>${x.machine==='Laser'?x.laserSeconds+' s':x.minutes+' min'}</td><td>${x.calculated.toLocaleString('pt-BR')}</td><td><b>${x.actual.toLocaleString('pt-BR')}</b></td><td><button class="iconbtn" title="Excluir" onclick="deleteProduction('${x.id}')">🗑️</button></td></tr>`).join(''):'<tr><td colspan="9" class="empty">Nenhum lançamento no período.</td></tr>'}
+function deleteProduction(id){if(!confirm('Excluir este lançamento de produção?'))return;data.productionRuns=data.productionRuns.filter(x=>x.id!==id);save()}
+function clearProductionFilters(){document.getElementById('productionSearch').value='';document.getElementById('productionMonth').value='';renderProduction()}
+function exportProductionCSV(){const rows=[['Data','Máquina','Pedido','Cliente','Referência','Rodadas','Tempo minutos','Tempo laser segundos','Produção prevista','Produção real']];(data.productionRuns||[]).forEach(x=>rows.push([x.date,x.machine,x.order,x.client,x.reference,x.rounds,x.minutes,x.laserSeconds,x.calculated,x.actual]));const csv='\ufeff'+rows.map(r=>r.map(v=>`"${String(v??'').replace(/"/g,'""')}"`).join(';')).join('\n');const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));a.download='producao-corte-e-arte.csv';a.click();URL.revokeObjectURL(a.href)}
+function renderAll(){renderDashboard();renderCharges();renderClients();renderProducts();renderProduction();renderFinance();renderPersonal();renderReports()}
 function esc(v){return String(v??'').replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#039;'}[m]))}
 document.getElementById('amount').addEventListener('blur',()=>formatMoneyField(document.getElementById('amount')));
 document.getElementById('productValue').addEventListener('blur',()=>formatProductValue());
 document.getElementById('productValue').addEventListener('focus',()=>{document.getElementById('productValue').select()});
 document.getElementById('amount').addEventListener('focus',()=>{document.getElementById('amount').select()});
-document.getElementById('reportMonth').value=currentMonth();document.getElementById('financeMonthFilter').value=currentMonth();document.getElementById('personalMonthFilter').value=currentMonth();document.getElementById('personalBillDue').value=isoToday();fillFinanceCategories();renderAll();
+document.getElementById('reportMonth').value=currentMonth();document.getElementById('financeMonthFilter').value=currentMonth();document.getElementById('personalMonthFilter').value=currentMonth();document.getElementById('personalBillDue').value=isoToday();document.getElementById('prodDate').value=isoToday();document.getElementById('productionMonth').value=currentMonth();toggleProductionFields();fillFinanceCategories();renderAll();
 if ('serviceWorker' in navigator) { window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js').catch(() => {})); }
 </script>
 </body>
