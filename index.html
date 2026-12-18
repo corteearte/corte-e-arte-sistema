@@ -137,6 +137,7 @@ button,input,select,textarea{font:inherit} button{cursor:pointer}
         <input id="search" placeholder="🔎 Buscar cliente..." oninput="renderCharges()">
         <select id="serviceFilter" onchange="renderCharges()"><option value="">Todos os serviços</option><option>Bordado</option><option>Laser</option><option>Outros</option></select>
         <select id="statusFilter" onchange="renderCharges()"><option value="">Todos os status</option><option value="paid">🟢 Pagas</option><option value="open">🟡 Em aberto</option><option value="partial">🔵 Parciais</option><option value="late">🔴 Atrasadas</option></select>
+        <select id="chargeSort" onchange="renderCharges()" aria-label="Ordenar cobranças"><option value="recent">Cadastro: mais recentes primeiro</option><option value="oldest">Cadastro: mais antigas primeiro</option></select>
         <button class="btn ghost" onclick="clearFilters()">Limpar</button>
       </div>
       <div class="tablewrap"><table class="table"><thead><tr><th><input type="checkbox" id="selectAllCharges" onchange="toggleAllCharges(this.checked)" title="Selecionar todas"></th><th>Cliente</th><th>Serviço</th><th>Valor</th><th>Recebido</th><th>Saldo</th><th>Vencimento</th><th>Status</th><th>Ações</th></tr></thead><tbody id="chargesTable"></tbody></table></div>
@@ -717,8 +718,8 @@ function renderUpcoming(){
  document.getElementById('monthSummary').innerHTML=`<div style="font-size:13px;color:var(--muted)">Recebido em ${m.split('-').reverse().join('/')}</div><div style="font-size:32px;font-weight:800;margin:8px 0">${money(rec)}</div><div class="bar"><div class="barline"><span>Recebido vs. valor total cadastrado</span><b>${total?Math.round(rec/total*100):0}%</b></div><div class="progress"><span style="width:${Math.min(100,total?rec/total*100:0)}%"></span></div></div><div class="mini" style="margin-top:12px">Total cadastrado: ${money(total)}</div>`;
 }
 function renderCharges(){
- const q=(document.getElementById('search').value||'').toLowerCase(), sf=document.getElementById('serviceFilter').value, st=document.getElementById('statusFilter').value;
- const arr=data.charges.map((c,i)=>({...c,__orderDate:c.createdAt||c.created_at||'',__orderIndex:i})).filter(c=>(!q||(c.client||'').toLowerCase().includes(q))&&(!sf||c.service===sf)&&(!st||statusOf(c)===st)).sort((a,b)=>{if(a.__orderDate&&b.__orderDate)return b.__orderDate.localeCompare(a.__orderDate);if(a.__orderDate)return -1;if(b.__orderDate)return 1;return b.__orderIndex-a.__orderIndex;});
+ const q=(document.getElementById('search').value||'').toLowerCase(), sf=document.getElementById('serviceFilter').value, st=document.getElementById('statusFilter').value, order=document.getElementById('chargeSort')?.value||'recent';
+ const arr=data.charges.map((c,i)=>({...c,__orderDate:c.createdAt||c.created_at||'',__orderIndex:i})).filter(c=>(!q||(c.client||'').toLowerCase().includes(q))&&(!sf||c.service===sf)&&(!st||statusOf(c)===st)).sort((a,b)=>{const cmp=a.__orderDate&&b.__orderDate?a.__orderDate.localeCompare(b.__orderDate):a.__orderDate?-1:b.__orderDate?1:a.__orderIndex-b.__orderIndex;return order==='oldest'?cmp:-cmp;});
  document.getElementById('chargesTable').innerHTML=arr.length?arr.map(c=>{
   const s=statusOf(c), saldo=Math.max(0,c.total-(c.received||0));
   return `<tr><td><input type="checkbox" class="charge-select" value="${c.id}" onchange="updateSelectAll()"></td><td><b>${esc(c.client)}</b><div class="mini">${esc(c.description||'')}</div></td><td>${esc(c.service)}</td><td>${money(c.total)}</td><td>${money(c.received||0)}</td><td><b>${money(saldo)}</b></td><td>${fmtDate(c.due)}</td><td><span class="badge ${statusClass(s)}">${statusLabel(s)}</span></td><td><div class="actions"><button class="iconbtn" title="Receber" onclick="openReceive('${c.id}')">💵</button><button class="iconbtn" title="Editar" onclick="editCharge('${c.id}')">✏️</button><button class="iconbtn" title="WhatsApp" onclick="whatsapp('${c.id}')">💬</button><button class="iconbtn" title="Documento/PDF" onclick="printCharge('${c.id}')">📄</button><button class="iconbtn" title="Excluir cobrança" onclick="deleteCharge('${c.id}')">🗑️</button></div></td></tr>`
@@ -1146,7 +1147,7 @@ function deleteSelectedCharges(){
  save();
  toast(`${ids.length} cobrança(s) excluída(s).`);
 }
-function clearFilters(){document.getElementById('search').value='';document.getElementById('serviceFilter').value='';document.getElementById('statusFilter').value='';renderCharges()}
+function clearFilters(){document.getElementById('search').value='';document.getElementById('serviceFilter').value='';document.getElementById('statusFilter').value='';document.getElementById('chargeSort').value='recent';renderCharges()}
 function filterClient(name){showSection('charges');document.getElementById('search').value=decodeURIComponent(name);renderCharges()}
 function showSection(id){document.querySelectorAll('.section').forEach(x=>x.classList.toggle('active',x.id===id));document.querySelectorAll('[data-nav]').forEach(x=>x.classList.toggle('active',x.dataset.nav===id));if(id==='dashboard')renderDashboard();if(id==='charges')renderCharges();if(id==='clients')renderClients();if(id==='products')renderProducts();if(id==='production')renderProduction();if(id==='finance')renderFinance();if(id==='personal')renderPersonal();if(id==='reports')renderReports()}
 document.querySelectorAll('[data-nav]').forEach(b=>b.addEventListener('click',()=>showSection(b.dataset.nav)));
