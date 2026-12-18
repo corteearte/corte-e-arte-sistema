@@ -326,7 +326,7 @@ button,input,select,textarea{font:inherit} button{cursor:pointer}
   <form id="chargeForm" class="form">
     <input type="hidden" id="chargeId">
     <div class="formgrid">
-      <div class="field"><label>Cliente *</label><input id="client" required placeholder="Digite para buscar cliente" list="clientSuggestions" autocomplete="off" oninput="fillClientWhatsApp()" onchange="fillClientWhatsApp()"><datalist id="clientSuggestions"></datalist></div>
+      <div class="field"><label>Cliente *</label><input id="client" required placeholder="Digite para buscar cliente" list="clientSuggestions" autocomplete="off" oninput="fillClientWhatsApp()" onchange="fillClientWhatsApp()" onblur="fillClientWhatsApp()"><datalist id="clientSuggestions"></datalist></div>
       <div class="field"><label>WhatsApp</label><input id="whatsapp" placeholder="(18) 99999-9999" oninput="maskPhone(this)" onblur="rememberClientPhone()"></div>
       <div class="field"><label>Valor total *</label><input id="amount" required inputmode="decimal" placeholder="R$ 850,00" oninput="maskMoney(this)"></div>
       <div class="field"><label>Vencimento *</label><input id="due" type="date" required></div>
@@ -965,17 +965,21 @@ function renderReports(){
  const svc={Bordado:0,Laser:0,Outros:0};arr.forEach(c=>svc[c.service]=(svc[c.service]||0)+c.total);
  document.getElementById('reportContent').innerHTML=`<div class="reportgrid"><div class="card"><div class="label">💰 Total das cobranças</div><div class="value">${money(total)}</div></div><div class="card"><div class="label">✅ Recebido no mês</div><div class="value">${money(rec)}</div></div><div class="card"><div class="label">🔴 Saldo atrasado</div><div class="value">${money(late)}</div></div></div><div style="margin-top:18px" class="panel"><h2>Por serviço</h2>${Object.entries(svc).map(([k,v])=>`<div class="bar"><div class="barline"><span>${k}</span><b>${money(v)}</b></div><div class="progress"><span style="width:${total?Math.min(100,v/total*100):0}%"></span></div></div>`).join('')}</div><div style="margin-top:18px" class="panel"><h2>Resumo</h2><p class="mini">Cobranças no mês: <b>${arr.length}</b> · Saldo a receber dessas cobranças: <b>${money(bal)}</b> · Recebido: <b>${money(rec)}</b></p></div>`;
 }
-function normalizeClientName(value){return String(value||'').trim().toLocaleLowerCase('pt-BR')}
+function normalizeClientName(value){return String(value||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase('pt-BR').replace(/[^a-z0-9]+/g,' ').trim().replace(/\s+/g,' ')}
 function getKnownClientPhones(){
  const map=new Map();
- try{JSON.parse(localStorage.getItem('corteArteClientDirectory')||'[]').forEach(x=>{if(x.name&&x.phone)map.set(normalizeClientName(x.name),{name:x.name,phone:x.phone})})}catch(e){}
- (data.charges||[]).forEach(c=>{if(c.client&&c.whatsapp){const k=normalizeClientName(c.client);if(!map.has(k))map.set(k,{name:c.client,phone:c.whatsapp})}});
+ try{const saved=JSON.parse(localStorage.getItem('corteArteClientDirectory')||'[]');saved.forEach(x=>{if(x.name&&x.phone){const k=normalizeClientName(x.name);if(k)map.set(k,{name:x.name,phone:x.phone})}})}catch(e){}
+ (data.charges||[]).forEach(c=>{if(c.client&&c.whatsapp){const k=normalizeClientName(c.client);if(k&&!map.has(k))map.set(k,{name:c.client,phone:c.whatsapp})}});
  return map;
 }
 function refreshClientSuggestions(){const dl=document.getElementById('clientSuggestions');if(!dl)return;const map=getKnownClientPhones();dl.innerHTML=[...map.values()].sort((a,b)=>a.name.localeCompare(b.name,'pt-BR')).map(x=>`<option value="${esc(x.name)}"></option>`).join('')}
 function fillClientWhatsApp(){
- const name=document.getElementById('client')?.value||'', key=normalizeClientName(name);if(!key)return;
- const known=getKnownClientPhones().get(key);if(known){const field=document.getElementById('whatsapp');if(field){field.value=known.phone; if(typeof maskPhone==='function')maskPhone(field)}}
+ const name=document.getElementById('client')?.value||'', key=normalizeClientName(name), field=document.getElementById('whatsapp');
+ if(!field)return;
+ if(!key){field.value='';return;}
+ const map=getKnownClientPhones();let known=map.get(key);
+ if(!known && key.length>=3){const matches=[...map.entries()].filter(([k])=>k.startsWith(key)||key.startsWith(k));if(matches.length===1)known=matches[0][1];}
+ if(known){field.value=known.phone; if(typeof maskPhone==='function')maskPhone(field);}
 }
 function rememberClientPhone(){
  const name=document.getElementById('client')?.value?.trim(),phone=document.getElementById('whatsapp')?.value?.trim();if(!name||!phone)return;
