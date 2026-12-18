@@ -326,8 +326,8 @@ button,input,select,textarea{font:inherit} button{cursor:pointer}
   <form id="chargeForm" class="form">
     <input type="hidden" id="chargeId">
     <div class="formgrid">
-      <div class="field"><label>Cliente *</label><input id="client" required placeholder="Ex.: João"></div>
-      <div class="field"><label>WhatsApp</label><input id="whatsapp" placeholder="(18) 99999-9999" oninput="maskPhone(this)"></div>
+      <div class="field"><label>Cliente *</label><input id="client" required placeholder="Digite para buscar cliente" list="clientSuggestions" autocomplete="off" oninput="fillClientWhatsApp()" onchange="fillClientWhatsApp()"><datalist id="clientSuggestions"></datalist></div>
+      <div class="field"><label>WhatsApp</label><input id="whatsapp" placeholder="(18) 99999-9999" oninput="maskPhone(this)" onblur="rememberClientPhone()"></div>
       <div class="field"><label>Valor total *</label><input id="amount" required inputmode="decimal" placeholder="R$ 850,00" oninput="maskMoney(this)"></div>
       <div class="field"><label>Vencimento *</label><input id="due" type="date" required></div>
       <div class="field"><label>Serviço</label><select id="service"><option>Bordado</option><option>Laser</option><option>Outros</option></select></div>
@@ -965,19 +965,40 @@ function renderReports(){
  const svc={Bordado:0,Laser:0,Outros:0};arr.forEach(c=>svc[c.service]=(svc[c.service]||0)+c.total);
  document.getElementById('reportContent').innerHTML=`<div class="reportgrid"><div class="card"><div class="label">💰 Total das cobranças</div><div class="value">${money(total)}</div></div><div class="card"><div class="label">✅ Recebido no mês</div><div class="value">${money(rec)}</div></div><div class="card"><div class="label">🔴 Saldo atrasado</div><div class="value">${money(late)}</div></div></div><div style="margin-top:18px" class="panel"><h2>Por serviço</h2>${Object.entries(svc).map(([k,v])=>`<div class="bar"><div class="barline"><span>${k}</span><b>${money(v)}</b></div><div class="progress"><span style="width:${total?Math.min(100,v/total*100):0}%"></span></div></div>`).join('')}</div><div style="margin-top:18px" class="panel"><h2>Resumo</h2><p class="mini">Cobranças no mês: <b>${arr.length}</b> · Saldo a receber dessas cobranças: <b>${money(bal)}</b> · Recebido: <b>${money(rec)}</b></p></div>`;
 }
+function normalizeClientName(value){return String(value||'').trim().toLocaleLowerCase('pt-BR')}
+function getKnownClientPhones(){
+ const map=new Map();
+ try{JSON.parse(localStorage.getItem('corteArteClientDirectory')||'[]').forEach(x=>{if(x.name&&x.phone)map.set(normalizeClientName(x.name),{name:x.name,phone:x.phone})})}catch(e){}
+ (data.charges||[]).forEach(c=>{if(c.client&&c.whatsapp){const k=normalizeClientName(c.client);if(!map.has(k))map.set(k,{name:c.client,phone:c.whatsapp})}});
+ return map;
+}
+function refreshClientSuggestions(){const dl=document.getElementById('clientSuggestions');if(!dl)return;const map=getKnownClientPhones();dl.innerHTML=[...map.values()].sort((a,b)=>a.name.localeCompare(b.name,'pt-BR')).map(x=>`<option value="${esc(x.name)}"></option>`).join('')}
+function fillClientWhatsApp(){
+ const name=document.getElementById('client')?.value||'', key=normalizeClientName(name);if(!key)return;
+ const known=getKnownClientPhones().get(key);if(known){const field=document.getElementById('whatsapp');if(field){field.value=known.phone; if(typeof maskPhone==='function')maskPhone(field)}}
+}
+function rememberClientPhone(){
+ const name=document.getElementById('client')?.value?.trim(),phone=document.getElementById('whatsapp')?.value?.trim();if(!name||!phone)return;
+ let list=[];try{list=JSON.parse(localStorage.getItem('corteArteClientDirectory')||'[]')}catch(e){}
+ const idx=list.findIndex(x=>normalizeClientName(x.name)===normalizeClientName(name));
+ if(idx>=0)list[idx]={...list[idx],phone};else list.push({id:(crypto.randomUUID?crypto.randomUUID():String(Date.now())),name,phone,createdAt:new Date().toISOString()});
+ localStorage.setItem('corteArteClientDirectory',JSON.stringify(list));refreshClientSuggestions();
+}
 function openCharge(id){
  document.getElementById('chargeForm').reset();document.getElementById('chargeId').value='';document.getElementById('modalTitle').textContent='Nova cobrança';document.getElementById('installments').value='1';
- document.getElementById('due').value=isoToday();document.getElementById('chargeModal').classList.add('show');
+ document.getElementById('due').value=isoToday();refreshClientSuggestions();document.getElementById('chargeModal').classList.add('show');
  if(id) editCharge(id);
 }
 function editCharge(id){
  const c=data.charges.find(x=>x.id===id);if(!c)return;
- document.getElementById('chargeId').value=c.id;document.getElementById('client').value=c.client;document.getElementById('whatsapp').value=c.whatsapp||'';document.getElementById('amount').value=String(c.total).replace('.',',');document.getElementById('due').value=c.due;document.getElementById('service').value=c.service;document.getElementById('description').value=c.description||'';document.getElementById('notes').value=c.notes||'';document.getElementById('installments').value=String(c.installments||1);document.getElementById('modalTitle').textContent='Editar cobrança';document.getElementById('chargeModal').classList.add('show');
+ document.getElementById('chargeId').value=c.id;document.getElementById('client').value=c.client;document.getElementById('whatsapp').value=c.whatsapp||'';document.getElementById('amount').value=String(c.total).replace('.',',');document.getElementById('due').value=c.due;document.getElementById('service').value=c.service;document.getElementById('description').value=c.description||'';document.getElementById('notes').value=c.notes||'';document.getElementById('installments').value=String(c.installments||1);document.getElementById('modalTitle').textContent='Editar cobrança';refreshClientSuggestions();document.getElementById('chargeModal').classList.add('show');
 }
 function closeModal(){document.getElementById('chargeModal').classList.remove('show')}
+refreshClientSuggestions();
 document.getElementById('chargeForm').addEventListener('submit',e=>{
  e.preventDefault();const id=document.getElementById('chargeId').value, total=parseMoney(document.getElementById('amount').value), n=Number(document.getElementById('installments').value);
  if(!total){toast('Informe um valor válido.');return}
+ rememberClientPhone();
  if(id){const c=data.charges.find(x=>x.id===id);Object.assign(c,{client:document.getElementById('client').value.trim(),whatsapp:document.getElementById('whatsapp').value.trim(),total,due:document.getElementById('due').value,service:document.getElementById('service').value,description:document.getElementById('description').value.trim(),notes:document.getElementById('notes').value.trim(),installments:n});toast('Cobrança atualizada.')}
  else{
    const base=total/n, charges=[];
