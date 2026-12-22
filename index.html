@@ -1097,7 +1097,7 @@ function consolidatedText(){
 function addPixToMessage(message){
  const pix=(localStorage.getItem('lembrete_pix_key')||'').trim();
  if(!pix)return message.replace(/\(veja a chave abaixo e toque e segure para copiar\)/g,'Chave PIX não cadastrada.');
- return message.replace(/\(veja a chave abaixo e toque e segure para copiar\)|\(será informada abaixo\)/g,`\n\`${pix}\`\n_Toque e segure a chave para copiar._`);
+ return message.replace(/\(veja a chave abaixo e toque e segure para copiar\)|\(será informada abaixo\)/g,`\n\n💠 *CHAVE PIX PARA PAGAMENTO*\n*${pix}*\n_Toque e segure o número para copiar._`);
 }
 async function copyTextReliable(txt,success='Texto copiado.'){
  try{if(navigator.clipboard&&window.isSecureContext){await navigator.clipboard.writeText(txt)}else throw new Error('clipboard indisponível');toast(success)}
@@ -1114,7 +1114,7 @@ function closeWaModal(){document.getElementById('waModal').classList.remove('sho
 function getWaMessage(){
  const pix=document.getElementById('waPix').value.trim();
  let msg=document.getElementById('waMessage').value;
- if(pix){msg=msg.replace(/\(será informada abaixo\)|\(veja a chave abaixo e toque e segure para copiar\)|Chave PIX não cadastrada\./g,`\n\n💠 *PIX PARA PAGAMENTO*\n*${pix}*\n_Toque e segure para copiar a chave._`);if(!msg.includes(pix))msg+=`\n\n💠 *PIX PARA PAGAMENTO*\n*${pix}*\n_Toque e segure para copiar a chave._`;}
+ if(pix){msg=msg.replace(/\(será informada abaixo\)|\(veja a chave abaixo e toque e segure para copiar\)|Chave PIX não cadastrada\./g,`\n\n💠 *CHAVE PIX PARA PAGAMENTO*\n*${pix}*\n_Toque e segure o número para copiar._`);if(!msg.includes(pix))msg+=`\n\n💠 *CHAVE PIX PARA PAGAMENTO*\n*${pix}*\n_Toque e segure o número para copiar._`;}
  else msg=msg.replace(/\(será informada abaixo\)|\(veja a chave abaixo e toque e segure para copiar\)/g,'Chave PIX não cadastrada.');
  return msg;
 }
