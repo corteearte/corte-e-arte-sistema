@@ -1046,21 +1046,28 @@ function whatsapp(id){
  if(!c.whatsapp){toast('Esta cobrança não tem WhatsApp cadastrado.');return}
  const saldo=Math.max(0,c.total-(c.received||0));
  const serviceText=(c.description||c.service||'serviço');
- const message=`Olá, *${c.client}*! Tudo bem? 😊
+ const message=`Olá, *${c.client}*! 😊
 
-Passando para lembrar da cobrança referente a *${serviceText}*, com vencimento em *${fmtDate(c.due)}*.
+Passando para lembrar da cobrança referente a *${serviceText}*.
 
+━━━━━━━━━━━━━━━━━━
 🧾 *LEMBRETE DE PAGAMENTO*
 ━━━━━━━━━━━━━━━━━━
-👤 *CLIENTE:* ${c.client}
-🛠️ *SERVIÇO:* ${c.service}
+
+👤 *CLIENTE*
+*${c.client}*
+
+🛠️ *SERVIÇO:* ${c.service||'-'}
 📌 *DESCRIÇÃO:* ${c.description||'-'}
-📅 *VENCIMENTO:* ${fmtDate(c.due)}
+📅 *VENCIMENTO:* *${fmtDate(c.due)}*
 
-💰 *VALOR EM ABERTO: ${money(saldo)}*
+💰 *VALOR EM ABERTO*
+*${money(saldo)}*
 
-🔑 *CHAVE PIX PARA PAGAMENTO:*
+🔑 *CHAVE PIX PARA PAGAMENTO*
 (será informada abaixo)
+
+Após copiar a chave PIX, basta colar no aplicativo do seu banco.
 
 Agradecemos pela preferência! 🙏
 *Corte e Arte Laser e Bordados*`;
@@ -1107,7 +1114,7 @@ function closeWaModal(){document.getElementById('waModal').classList.remove('sho
 function getWaMessage(){
  const pix=document.getElementById('waPix').value.trim();
  let msg=document.getElementById('waMessage').value;
- if(pix){msg=msg.replace(/\(será informada abaixo\)|\(veja a chave abaixo e toque e segure para copiar\)|Chave PIX não cadastrada\./g,`\n\`${pix}\`\n_Toque e segure a chave para copiar._`);if(!msg.includes(pix))msg+=`\n\n🔑 *CHAVE PIX:*\n\`${pix}\`\n_Toque e segure a chave para copiar._`;}
+ if(pix){msg=msg.replace(/\(será informada abaixo\)|\(veja a chave abaixo e toque e segure para copiar\)|Chave PIX não cadastrada\./g,`\n\n💠 *PIX PARA PAGAMENTO*\n*${pix}*\n_Toque e segure para copiar a chave._`);if(!msg.includes(pix))msg+=`\n\n💠 *PIX PARA PAGAMENTO*\n*${pix}*\n_Toque e segure para copiar a chave._`;}
  else msg=msg.replace(/\(será informada abaixo\)|\(veja a chave abaixo e toque e segure para copiar\)/g,'Chave PIX não cadastrada.');
  return msg;
 }
