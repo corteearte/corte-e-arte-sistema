@@ -1046,18 +1046,24 @@ function whatsapp(id){
  if(!c.whatsapp){toast('Esta cobrança não tem WhatsApp cadastrado.');return}
  const saldo=Math.max(0,c.total-(c.received||0));
  const serviceText=(c.description||c.service||'serviço');
- const message=`Olá, ${c.client}! Tudo bem? Passando para lembrar da cobrança de ${money(saldo)} referente a ${serviceText}, com vencimento em ${fmtDate(c.due)}.
+ const message=`Olá, *${c.client}*! Tudo bem? 😊
 
-LEMBRETE DE PAGAMENTO
+Passando para lembrar da cobrança referente a *${serviceText}*, com vencimento em *${fmtDate(c.due)}*.
 
-Cliente: ${c.client}
-Serviço: ${c.service}
-Descrição: ${c.description||'-'}
-Vencimento: ${fmtDate(c.due)}
+🧾 *LEMBRETE DE PAGAMENTO*
+━━━━━━━━━━━━━━━━━━
+👤 *CLIENTE:* ${c.client}
+🛠️ *SERVIÇO:* ${c.service}
+📌 *DESCRIÇÃO:* ${c.description||'-'}
+📅 *VENCIMENTO:* ${fmtDate(c.due)}
 
-Valor: ${money(saldo)}
+💰 *VALOR EM ABERTO: ${money(saldo)}*
 
-Segue a chave pix para pagamento`;
+🔑 *CHAVE PIX PARA PAGAMENTO:*
+(será informada abaixo)
+
+Agradecemos pela preferência! 🙏
+*Corte e Arte Laser e Bordados*`;
  document.getElementById('waChargeId').value=id;
  document.getElementById('waMessage').value=message;
  document.getElementById('waPix').value=localStorage.getItem('lembrete_pix_key')||'';
@@ -1073,13 +1079,18 @@ function printCharge(id){
 function closePdf(){document.getElementById('pdfModal').classList.remove('show');pdfChargeId=null;consolidatedVoucher=null}
 function chargeText(c){
  const saldo=Math.max(0,Number(c.total||0)-Number(c.received||0));
- return `LEMBRETE DE PAGAMENTO\nCorte e Arte Laser e Bordados\n\nCliente: ${c.client||'-'}\nServiço: ${c.service||'-'}\nDescrição: ${c.description||'-'}\nVencimento: ${fmtDate(c.due)}\nValor: ${money(c.total||0)}\nRecebido: ${money(c.received||0)}\nSaldo em aberto: ${money(saldo)}`;
+ return `Olá, *${c.client||'-'}*! 😊\n\n🧾 *LEMBRETE DE PAGAMENTO*\n━━━━━━━━━━━━━━━━━━\n👤 *CLIENTE:* ${c.client||'-'}\n🛠️ *SERVIÇO:* ${c.service||'-'}\n📌 *DESCRIÇÃO:* ${c.description||'-'}\n📅 *VENCIMENTO:* ${fmtDate(c.due)}\n💵 *VALOR TOTAL:* ${money(c.total||0)}\n✅ *VALOR RECEBIDO:* ${money(c.received||0)}\n💰 *SALDO EM ABERTO: ${money(saldo)}*\n\n🔑 *CHAVE PIX:*\n(veja a chave abaixo e toque e segure para copiar)\n\nAgradecemos pela preferência! 🙏\n*Corte e Arte Laser e Bordados*`;
 }
 function consolidatedText(){
  if(!consolidatedVoucher)return '';
  const v=consolidatedVoucher;
- const lines=v.items.map((c,i)=>`${i+1}. ${c.description||c.service||'Vale'} | Vencimento: ${fmtDate(c.due)} | Valor: ${money(c.total||0)} | Recebido: ${money(c.received||0)} | Saldo: ${money(Math.max(0,Number(c.total||0)-Number(c.received||0)))}`).join('\n');
- return `VALE CONSOLIDADO\nCorte e Arte Laser e Bordados\n\nCliente: ${v.client}\nVales reunidos: ${v.items.length}\n\n${lines}\n\nValor total dos vales: ${money(v.total)}\nTotal recebido: ${money(v.received)}\nTOTAL EM ABERTO: ${money(v.balance)}\n\nDocumento consolidado para conferência. Os vales originais permanecem registrados individualmente.`;
+ const lines=v.items.map((c,i)=>`*${i+1}. ${c.description||c.service||'Vale'}*\n   📅 Vencimento: ${fmtDate(c.due)} | 💰 Valor: ${money(c.total||0)} | Saldo: ${money(Math.max(0,Number(c.total||0)-Number(c.received||0)))}`).join('\n\n');
+ return `Olá, *${v.client}*! 😊\n\n🧾 *VALE CONSOLIDADO — CORTE E ARTE*\n━━━━━━━━━━━━━━━━━━\n👤 *CLIENTE:* ${v.client}\n📂 *VALES REUNIDOS:* ${v.items.length}\n\n${lines}\n\n💵 *VALOR TOTAL:* ${money(v.total)}\n✅ *TOTAL RECEBIDO:* ${money(v.received)}\n💰 *TOTAL EM ABERTO: ${money(v.balance)}*\n\n🔑 *CHAVE PIX:*\n(veja a chave abaixo e toque e segure para copiar)\n\nDocumento consolidado para facilitar a conferência. Os vales originais permanecem registrados individualmente.\n\nAgradecemos pela preferência! 🙏\n*Corte e Arte Laser e Bordados*`;
+}
+function addPixToMessage(message){
+ const pix=(localStorage.getItem('lembrete_pix_key')||'').trim();
+ if(!pix)return message.replace(/\(veja a chave abaixo e toque e segure para copiar\)/g,'Chave PIX não cadastrada.');
+ return message.replace(/\(veja a chave abaixo e toque e segure para copiar\)|\(será informada abaixo\)/g,`\n\`${pix}\`\n_Toque e segure a chave para copiar._`);
 }
 async function copyTextReliable(txt,success='Texto copiado.'){
  try{if(navigator.clipboard&&window.isSecureContext){await navigator.clipboard.writeText(txt)}else throw new Error('clipboard indisponível');toast(success)}
@@ -1096,7 +1107,8 @@ function closeWaModal(){document.getElementById('waModal').classList.remove('sho
 function getWaMessage(){
  const pix=document.getElementById('waPix').value.trim();
  let msg=document.getElementById('waMessage').value;
- if(pix)msg=msg.replace(/Segue a chave pix para pagamento\s*$/i, 'Segue a chave pix para pagamento:\\n'+pix);
+ if(pix){msg=msg.replace(/\(será informada abaixo\)|\(veja a chave abaixo e toque e segure para copiar\)|Chave PIX não cadastrada\./g,`\n\`${pix}\`\n_Toque e segure a chave para copiar._`);if(!msg.includes(pix))msg+=`\n\n🔑 *CHAVE PIX:*\n\`${pix}\`\n_Toque e segure a chave para copiar._`;}
+ else msg=msg.replace(/\(será informada abaixo\)|\(veja a chave abaixo e toque e segure para copiar\)/g,'Chave PIX não cadastrada.');
  return msg;
 }
 async function copyWaMessage(){
@@ -1116,13 +1128,13 @@ function shareCharge(){
 function closeShare(){document.getElementById('shareModal').classList.remove('show')}
 function shareWhatsApp(){
  let txt='',phone='',client='';
- if(consolidatedVoucher){txt=consolidatedText();client=consolidatedVoucher.client;const match=consolidatedVoucher.items.find(c=>(c.whatsapp||'').replace(/\D/g,'').length>=10);phone=match?(match.whatsapp||'').replace(/\D/g,''):'';}
- else {const c=data.charges.find(x=>x.id===pdfChargeId);if(!c){toast('Cobrança não encontrada.');return;}txt=chargeText(c);client=c.client;phone=(c.whatsapp||'').replace(/\D/g,'');}
+ if(consolidatedVoucher){txt=addPixToMessage(consolidatedText());client=consolidatedVoucher.client;const match=consolidatedVoucher.items.find(c=>(c.whatsapp||'').replace(/\D/g,'').length>=10);phone=match?(match.whatsapp||'').replace(/\D/g,''):'';}
+ else {const c=data.charges.find(x=>x.id===pdfChargeId);if(!c){toast('Cobrança não encontrada.');return;}txt=addPixToMessage(chargeText(c));client=c.client;phone=(c.whatsapp||'').replace(/\D/g,'');}
  if(!phone){toast('Este cliente não tem WhatsApp cadastrado. Use “Copiar mensagem” ou “Compartilhar pelo celular”.');return;}
  window.open('https://wa.me/55'+phone+'?text='+encodeURIComponent(txt),'_blank');closeShare();
 }
 async function nativeShare(){
- const txt=consolidatedVoucher?consolidatedText():(()=>{const c=data.charges.find(x=>x.id===pdfChargeId);return c?chargeText(c):''})();
+ const txt=consolidatedVoucher?addPixToMessage(consolidatedText()):(()=>{const c=data.charges.find(x=>x.id===pdfChargeId);return c?addPixToMessage(chargeText(c)):''})();
  if(!txt){toast('Documento não encontrado.');return;}
  if(navigator.share){try{await navigator.share({title:consolidatedVoucher?'Vale consolidado':'Lembrete de Pagamento',text:txt});}catch(e){if(e.name!=='AbortError')toast('Não foi possível abrir o compartilhamento.');}}
  else {await copyTextReliable(txt,'Texto copiado. Você pode colar onde quiser.');}
