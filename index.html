@@ -110,6 +110,7 @@ button,input,select,textarea{font:inherit} button{cursor:pointer}
   <div class="nav">
     <button class="active" data-nav="dashboard">🏠 Dashboard</button>
     <button data-nav="charges">💰 Cobranças</button>
+    <button data-nav="deliveryVale">🧾 Vale de entrega</button>
     <button data-nav="clients">👥 Clientes</button>
     <button data-nav="products">📦 Produtos</button>
     <button data-nav="clientCosts">💲 Custos clientes</button>
@@ -144,6 +145,37 @@ button,input,select,textarea{font:inherit} button{cursor:pointer}
       </div>
       <div class="tablewrap"><table class="table"><thead><tr><th><input type="checkbox" id="selectAllCharges" onchange="toggleAllCharges(this.checked)" title="Selecionar todas"></th><th>Cliente</th><th>Serviço</th><th>Valor</th><th>Recebido</th><th>Saldo</th><th>Vencimento</th><th>Status</th><th>Ações</th></tr></thead><tbody id="chargesTable"></tbody></table></div>
     </div>
+  </section>
+
+
+  <section id="deliveryVale" class="section">
+    <div class="top"><div class="title"><h1>Vale de entrega e recebimento</h1><p>Preencha uma vez e imprima as duas vias: empresa e cliente.</p></div></div>
+    <div class="panel">
+      <div class="toolbar" style="justify-content:space-between;align-items:center"><div><b>🧾 Novo vale</b><div class="mini">O documento sai em duas vias na mesma folha, pronto para imprimir ou salvar em PDF.</div></div><button class="btn ghost" type="button" onclick="resetDeliveryVale()">Limpar formulário</button></div>
+      <form id="deliveryValeForm" class="form" onsubmit="event.preventDefault();printDeliveryVale()">
+        <div class="formgrid">
+          <div class="field"><label>Nº do vale</label><input id="dvNumber" placeholder="Automático"></div>
+          <div class="field"><label>Data *</label><input id="dvDate" type="date" required></div>
+          <div class="field full"><label>Cliente / Loja *</label><input id="dvClient" required list="dvClientSuggestions" placeholder="Digite o nome do cliente"><datalist id="dvClientSuggestions"></datalist></div>
+          <div class="field full"><label>Responsável</label><input id="dvResponsible" placeholder="Nome de quem entregou ou recebeu"></div>
+          <div class="field full"><label>Tipo de movimentação</label><select id="dvType"><option>Entrega</option><option>Consignação</option><option>Retirada</option><option>Devolução</option><option>Outro</option></select></div>
+        </div>
+        <h3 style="margin:22px 0 10px">Produtos / itens</h3>
+        <div class="tablewrap"><table class="table" style="min-width:560px"><thead><tr><th style="width:52%">Produto / descrição</th><th>Quantidade</th><th>Valor unit. (R$)</th><th>Total</th></tr></thead><tbody id="dvItems">
+          <tr><td><input class="dv-desc" placeholder="Item 1"></td><td><input class="dv-qty" type="number" min="0" step="0.01" value="0" oninput="calcDeliveryVale()"></td><td><input class="dv-price" inputmode="decimal" placeholder="0,00" oninput="maskMoney(this);calcDeliveryVale()"></td><td class="dv-line-total">R$ 0,00</td></tr>
+          <tr><td><input class="dv-desc" placeholder="Item 2"></td><td><input class="dv-qty" type="number" min="0" step="0.01" value="0" oninput="calcDeliveryVale()"></td><td><input class="dv-price" inputmode="decimal" placeholder="0,00" oninput="maskMoney(this);calcDeliveryVale()"></td><td class="dv-line-total">R$ 0,00</td></tr>
+          <tr><td><input class="dv-desc" placeholder="Item 3"></td><td><input class="dv-qty" type="number" min="0" step="0.01" value="0" oninput="calcDeliveryVale()"></td><td><input class="dv-price" inputmode="decimal" placeholder="0,00" oninput="maskMoney(this);calcDeliveryVale()"></td><td class="dv-line-total">R$ 0,00</td></tr>
+          <tr><td><input class="dv-desc" placeholder="Item 4"></td><td><input class="dv-qty" type="number" min="0" step="0.01" value="0" oninput="calcDeliveryVale()"></td><td><input class="dv-price" inputmode="decimal" placeholder="0,00" oninput="maskMoney(this);calcDeliveryVale()"></td><td class="dv-line-total">R$ 0,00</td></tr>
+        </tbody></table></div>
+        <div class="formgrid" style="margin-top:14px">
+          <div class="field"><label>Total do vale (R$)</label><input id="dvTotal" readonly value="R$ 0,00" style="font-weight:800;color:#702779"></div>
+          <div class="field"><label>Previsão / acerto</label><input id="dvSettlement" type="date"></div>
+          <div class="field full"><label>Observações</label><textarea id="dvNotes" rows="2" placeholder="Observações sobre a entrega, retirada ou acerto"></textarea></div>
+        </div>
+        <div class="modalfoot"><button type="submit" class="btn primary">🖨️ Gerar vale / Imprimir duas vias</button></div>
+      </form>
+    </div>
+    <div class="panel" style="margin-top:16px"><b>Como usar</b><p class="mini" style="margin-bottom:0">Preencha os itens e clique em “Gerar vale”. Na tela de impressão, escolha sua impressora ou “Salvar como PDF”. As duas vias serão geradas na mesma folha.</p></div>
   </section>
 
   <section id="clients" class="section">
@@ -333,6 +365,7 @@ button,input,select,textarea{font:inherit} button{cursor:pointer}
 <div class="mobileNav">
   <button class="active" data-nav="dashboard">🏠<br>Início</button>
   <button data-nav="charges">💰<br>Cobranças</button>
+  <button data-nav="deliveryVale">🧾<br>Vale</button>
   <button data-nav="clients">👥<br>Clientes</button>
   <button data-nav="products">📦<br>Produtos</button>
   <button data-nav="clientCosts">💲<br>Custos</button>
@@ -1064,10 +1097,7 @@ Passando para lembrar da cobrança referente a *${serviceText}*.
 💰 *VALOR EM ABERTO*
 *${money(saldo)}*
 
-🔑 *CHAVE PIX PARA PAGAMENTO*
 (será informada abaixo)
-
-Após copiar a chave PIX, basta colar no aplicativo do seu banco.
 
 Agradecemos pela preferência! 🙏
 *Corte e Arte Laser e Bordados*`;
@@ -1086,18 +1116,18 @@ function printCharge(id){
 function closePdf(){document.getElementById('pdfModal').classList.remove('show');pdfChargeId=null;consolidatedVoucher=null}
 function chargeText(c){
  const saldo=Math.max(0,Number(c.total||0)-Number(c.received||0));
- return `Olá, *${c.client||'-'}*! 😊\n\n🧾 *LEMBRETE DE PAGAMENTO*\n━━━━━━━━━━━━━━━━━━\n👤 *CLIENTE:* ${c.client||'-'}\n🛠️ *SERVIÇO:* ${c.service||'-'}\n📌 *DESCRIÇÃO:* ${c.description||'-'}\n📅 *VENCIMENTO:* ${fmtDate(c.due)}\n💵 *VALOR TOTAL:* ${money(c.total||0)}\n✅ *VALOR RECEBIDO:* ${money(c.received||0)}\n💰 *SALDO EM ABERTO: ${money(saldo)}*\n\n🔑 *CHAVE PIX:*\n(veja a chave abaixo e toque e segure para copiar)\n\nAgradecemos pela preferência! 🙏\n*Corte e Arte Laser e Bordados*`;
+ return `Olá, *${c.client||'-'}*! 😊\n\n🧾 *LEMBRETE DE PAGAMENTO*\n━━━━━━━━━━━━━━━━━━\n👤 *CLIENTE:* ${c.client||'-'}\n🛠️ *SERVIÇO:* ${c.service||'-'}\n📌 *DESCRIÇÃO:* ${c.description||'-'}\n📅 *VENCIMENTO:* ${fmtDate(c.due)}\n💵 *VALOR TOTAL:* ${money(c.total||0)}\n✅ *VALOR RECEBIDO:* ${money(c.received||0)}\n💰 *SALDO EM ABERTO: ${money(saldo)}*\n\nAgradecemos pela preferência! 🙏\n*Corte e Arte Laser e Bordados*`;
 }
 function consolidatedText(){
  if(!consolidatedVoucher)return '';
  const v=consolidatedVoucher;
  const lines=v.items.map((c,i)=>`*${i+1}. ${c.description||c.service||'Vale'}*\n   📅 Vencimento: ${fmtDate(c.due)} | 💰 Valor: ${money(c.total||0)} | Saldo: ${money(Math.max(0,Number(c.total||0)-Number(c.received||0)))}`).join('\n\n');
- return `Olá, *${v.client}*! 😊\n\n🧾 *VALE CONSOLIDADO — CORTE E ARTE*\n━━━━━━━━━━━━━━━━━━\n👤 *CLIENTE:* ${v.client}\n📂 *VALES REUNIDOS:* ${v.items.length}\n\n${lines}\n\n💵 *VALOR TOTAL:* ${money(v.total)}\n✅ *TOTAL RECEBIDO:* ${money(v.received)}\n💰 *TOTAL EM ABERTO: ${money(v.balance)}*\n\n🔑 *CHAVE PIX:*\n(veja a chave abaixo e toque e segure para copiar)\n\nDocumento consolidado para facilitar a conferência. Os vales originais permanecem registrados individualmente.\n\nAgradecemos pela preferência! 🙏\n*Corte e Arte Laser e Bordados*`;
+ return `Olá, *${v.client}*! 😊\n\n🧾 *VALE CONSOLIDADO — CORTE E ARTE*\n━━━━━━━━━━━━━━━━━━\n👤 *CLIENTE:* ${v.client}\n📂 *VALES REUNIDOS:* ${v.items.length}\n\n${lines}\n\n💵 *VALOR TOTAL:* ${money(v.total)}\n✅ *TOTAL RECEBIDO:* ${money(v.received)}\n💰 *TOTAL EM ABERTO: ${money(v.balance)}*\n\nDocumento consolidado para facilitar a conferência. Os vales originais permanecem registrados individualmente.\n\nAgradecemos pela preferência! 🙏\n*Corte e Arte Laser e Bordados*`;
 }
 function addPixToMessage(message){
  const pix=(localStorage.getItem('lembrete_pix_key')||'').trim();
- if(!pix)return message.replace(/\(veja a chave abaixo e toque e segure para copiar\)/g,'Chave PIX não cadastrada.');
- return message.replace(/\(veja a chave abaixo e toque e segure para copiar\)|\(será informada abaixo\)/g,`\n\n💠 *CHAVE PIX PARA PAGAMENTO*\n*${pix}*\n_Toque e segure o número para copiar._`);
+ if(!pix)return message.replace(/\(veja a chave abaixo e toque e segure para copiar\)|\(será informada abaixo\)/g,'');
+ return message.replace(/\(veja a chave abaixo e toque e segure para copiar\)|\(será informada abaixo\)/g,`\n\n*${pix}*\n_Toque e segure o número para copiar._`);
 }
 async function copyTextReliable(txt,success='Texto copiado.'){
  try{if(navigator.clipboard&&window.isSecureContext){await navigator.clipboard.writeText(txt)}else throw new Error('clipboard indisponível');toast(success)}
@@ -1114,7 +1144,7 @@ function closeWaModal(){document.getElementById('waModal').classList.remove('sho
 function getWaMessage(){
  const pix=document.getElementById('waPix').value.trim();
  let msg=document.getElementById('waMessage').value;
- if(pix){msg=msg.replace(/\(será informada abaixo\)|\(veja a chave abaixo e toque e segure para copiar\)|Chave PIX não cadastrada\./g,`\n\n💠 *CHAVE PIX PARA PAGAMENTO*\n*${pix}*\n_Toque e segure o número para copiar._`);if(!msg.includes(pix))msg+=`\n\n💠 *CHAVE PIX PARA PAGAMENTO*\n*${pix}*\n_Toque e segure o número para copiar._`;}
+ if(pix){msg=msg.replace(/\(será informada abaixo\)|\(veja a chave abaixo e toque e segure para copiar\)|Chave PIX não cadastrada\./g,`\n\n*${pix}*\n_Toque e segure o número para copiar._`);if(!msg.includes(pix))msg+=`\n\n*${pix}*\n_Toque e segure o número para copiar._`;}
  else msg=msg.replace(/\(será informada abaixo\)|\(veja a chave abaixo e toque e segure para copiar\)/g,'Chave PIX não cadastrada.');
  return msg;
 }
@@ -1185,7 +1215,31 @@ function deleteSelectedCharges(){
 }
 function clearFilters(){document.getElementById('search').value='';document.getElementById('serviceFilter').value='';document.getElementById('statusFilter').value='';document.getElementById('chargeSort').value='recent';renderCharges()}
 function filterClient(name){showSection('charges');document.getElementById('search').value=decodeURIComponent(name);renderCharges()}
-function showSection(id){document.querySelectorAll('.section').forEach(x=>x.classList.toggle('active',x.id===id));document.querySelectorAll('[data-nav]').forEach(x=>x.classList.toggle('active',x.dataset.nav===id));if(id==='dashboard')renderDashboard();if(id==='charges')renderCharges();if(id==='clients')renderClients();if(id==='products')renderProducts();if(id==='clientCosts')renderClientCosts();if(id==='production')renderProduction();if(id==='finance')renderFinance();if(id==='personal')renderPersonal();if(id==='reports')renderReports()}
+
+function initDeliveryVale(){
+ const today=isoToday();const date=document.getElementById('dvDate');if(date&&!date.value)date.value=today;
+ const seq=Number(localStorage.getItem('corteArteDeliveryValeSeq')||0)+1;const num=document.getElementById('dvNumber');if(num&&!num.value)num.value=String(seq).padStart(4,'0');
+ const dl=document.getElementById('dvClientSuggestions');if(dl){const names=[...new Set([...(data.charges||[]).map(c=>c.client),...(data.products||[]).map(p=>p.client)].filter(Boolean))].sort((a,b)=>a.localeCompare(b,'pt-BR'));dl.innerHTML=names.map(n=>`<option value="${esc(n)}">`).join('')}
+ calcDeliveryVale();
+}
+function calcDeliveryVale(){
+ let total=0;document.querySelectorAll('#dvItems tr').forEach(tr=>{const q=Number(tr.querySelector('.dv-qty').value||0),p=parseMoney(tr.querySelector('.dv-price').value||'0');const line=q*p;total+=line;tr.querySelector('.dv-line-total').textContent=money(line)});
+ const el=document.getElementById('dvTotal');if(el)el.value=money(total);return total;
+}
+function resetDeliveryVale(){document.getElementById('deliveryValeForm').reset();document.getElementById('dvDate').value=isoToday();document.getElementById('dvNumber').value=String(Number(localStorage.getItem('corteArteDeliveryValeSeq')||0)+1).padStart(4,'0');document.querySelectorAll('#dvItems .dv-qty').forEach(x=>x.value='0');calcDeliveryVale()}
+function printDeliveryVale(){
+ const client=document.getElementById('dvClient').value.trim();if(!client){toast('Informe o cliente.');return}
+ const items=[...document.querySelectorAll('#dvItems tr')].map(tr=>({desc:tr.querySelector('.dv-desc').value.trim(),qty:Number(tr.querySelector('.dv-qty').value||0),price:parseMoney(tr.querySelector('.dv-price').value||'0')})).filter(x=>x.desc||x.qty||x.price);
+ if(!items.length){toast('Informe pelo menos um produto ou item.');return}
+ const total=items.reduce((s,x)=>s+x.qty*x.price,0);const v={number:document.getElementById('dvNumber').value,date:document.getElementById('dvDate').value,client,responsible:document.getElementById('dvResponsible').value,type:document.getElementById('dvType').value,items,total,settlement:document.getElementById('dvSettlement').value,notes:document.getElementById('dvNotes').value};
+ const fmt=d=>d?new Date(d+'T12:00:00').toLocaleDateString('pt-BR'):'—';const safe=t=>String(t||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+ const logo=document.querySelector('.brandLogo')?.src||'';
+ const copy=via=>`<article class="copy"><header><img src="${logo}"><h1>VALE DE ENTREGA E RECEBIMENTO</h1><div>CORTE E ARTE · LASER E BORDADOS</div><b class="via">VIA ${via}</b></header><div class="meta"><span><b>Nº:</b> ${safe(v.number)}</span><span><b>Data:</b> ${fmt(v.date)}</span></div><p><b>CLIENTE / LOJA:</b> ${safe(v.client)}</p><p><b>RESPONSÁVEL:</b> ${safe(v.responsible||'—')}</p><p><b>TIPO:</b> ${safe(v.type)}</p><table><thead><tr><th>PRODUTO / DESCRIÇÃO</th><th>QTD.</th><th>VALOR UNIT. (R$)</th><th>TOTAL (R$)</th></tr></thead><tbody>${items.map(x=>`<tr><td>${safe(x.desc||'—')}</td><td>${x.qty}</td><td>${money(x.price)}</td><td>${money(x.qty*x.price)}</td></tr>`).join('')}${Array.from({length:Math.max(0,4-items.length)},()=>'<tr><td>&nbsp;</td><td></td><td></td><td></td></tr>').join('')}</tbody></table><div class="tot"><b>TOTAL: ${money(v.total)}</b><b>PREVISÃO / ACERTO: ${fmt(v.settlement)}</b></div><p class="notes"><b>OBSERVAÇÕES:</b> ${safe(v.notes||'')}</p><div class="confirm">Confirmo o recebimento dos itens acima, conforme a condição indicada neste comprovante.</div><div class="sign"><span>ASSINATURA — ENTREGA</span><span>ASSINATURA — RECEBIMENTO</span></div></article>`;
+ const w=window.open('','_blank','width=900,height=900');if(!w){toast('Permita pop-ups para gerar o vale.');return}
+ w.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>Vale ${safe(v.number)}</title><style>@page{size:A4;margin:10mm}*{box-sizing:border-box}body{font-family:Arial,sans-serif;color:#222;margin:0}.copy{height:137mm;padding:3mm 2mm 5mm;position:relative;page-break-inside:avoid}.copy+ .copy{border-top:1px dashed #777;padding-top:6mm}header{text-align:center;position:relative;border-bottom:2px solid #76277f;padding-bottom:4mm;margin-bottom:5mm}header img{width:22mm;height:22mm;object-fit:contain}h1{font-size:16pt;color:#76277f;margin:1mm 0}header div{font-size:9pt;color:#555}.via{position:absolute;right:0;bottom:4mm;font-size:8pt}.meta{display:flex;justify-content:space-between;margin:4mm 0}.copy p{font-size:9pt;margin:3mm 0;min-height:5mm}.copy table{width:100%;border-collapse:collapse;margin:5mm 0 3mm;font-size:8.5pt}.copy th{background:#76277f;color:#fff;text-align:left;padding:2mm}.copy td{border-bottom:1px solid #bbb;padding:2.5mm}.copy td:not(:first-child),.copy th:not(:first-child){text-align:right}.tot{display:flex;justify-content:space-between;font-size:9pt;margin:4mm 0}.notes{border-bottom:1px solid #aaa;padding-bottom:5mm}.confirm{font-size:8pt;color:#555;margin-top:5mm}.sign{display:flex;justify-content:space-between;margin-top:13mm;text-align:center;font-size:8pt}.sign span{border-top:1px solid #555;width:38%;padding-top:2mm}@media print{body{margin:0}}</style></head><body>${copy('1 · EMPRESA')}${copy('2 · CLIENTE')}<script>window.onload=()=>setTimeout(()=>window.print(),350)<\/script></body></html>`);w.document.close();localStorage.setItem('corteArteDeliveryValeSeq',String(Number(v.number)||Number(localStorage.getItem('corteArteDeliveryValeSeq')||0)+1));
+}
+
+function showSection(id){document.querySelectorAll('.section').forEach(x=>x.classList.toggle('active',x.id===id));document.querySelectorAll('[data-nav]').forEach(x=>x.classList.toggle('active',x.dataset.nav===id));if(id==='dashboard')renderDashboard();if(id==='charges')renderCharges();if(id==='deliveryVale')initDeliveryVale();if(id==='clients')renderClients();if(id==='products')renderProducts();if(id==='clientCosts')renderClientCosts();if(id==='production')renderProduction();if(id==='finance')renderFinance();if(id==='personal')renderPersonal();if(id==='reports')renderReports()}
 document.querySelectorAll('[data-nav]').forEach(b=>b.addEventListener('click',()=>showSection(b.dataset.nav)));
 let moneyVisibilityHidden=false;function toggleMoneyVisibility(){moneyVisibilityHidden=!moneyVisibilityHidden;document.body.classList.toggle('money-hidden',moneyVisibilityHidden);document.querySelectorAll('.money-toggle').forEach(b=>b.textContent=moneyVisibilityHidden?'🙈':'👁️');}
 function renderDashboard(){renderCards();renderUpcoming()}
